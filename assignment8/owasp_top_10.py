@@ -1,7 +1,5 @@
 #task6: import required libraries
 
-from os import link
-
 import pandas as pd
 
 from selenium import webdriver
