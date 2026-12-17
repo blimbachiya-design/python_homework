@@ -162,8 +162,9 @@ def get_magazines_by_publisher(conn):
         SELECT magazines.name, publishers.name
         FROM magazines
         JOIN publishers ON magazines.publisher_id = publishers.publisher_id
+        WHERE publishers.name = ?
         ORDER BY publishers.name, magazines.name
-    """)
+    """, ("Penguin Random House",))
 
     magazines = cursor.fetchall()
 
