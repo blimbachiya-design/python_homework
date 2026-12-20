@@ -59,16 +59,42 @@ for row in cursor.fetchall():
 
 print("\nTask 3: Creating a new order for Perez and Sons")
 
+
 try:
 
+    #look up the customer ID for Perez and Sons
+    customer_id = conn.execute("""
+        SELECT customer_id
+        FROM customers
+        WHERE customer_name = 'Perez and Sons'
+    """).fetchone()[0]
+
+    #look up the employee ID for Miranda Harris
+    employee_id = conn.execute("""
+        SELECT employee_id
+        FROM employees
+        WHERE first_name = 'Miranda'
+            AND last_name = 'Harris'
+    """).fetchone()[0]
+
+    #look up the five least expensive products
+    cheapest_products = conn.execute("""
+        SELECT product_id
+        FROM products
+        ORDER BY price
+        LIMIT 5
+    """).fetchall()
+
+    product_ids = [row[0] for row in cheapest_products]
+    
     #check whether today's order has already been created
     existing_order = conn.execute("""
         SELECT order_id
         FROM orders
-        WHERE customer_id = 16
-            AND employee_id = 7
+        WHERE customer_id = ?
+            AND employee_id = ?
             AND date = DATE('now')
-    """).fetchone()
+    """, (customer_id, employee_id)).fetchone()
 
     #check whether an order already exists
     if existing_order:
@@ -82,19 +108,16 @@ try:
         #insert the new order
         cursor = conn.execute("""
             INSERT INTO orders (customer_id, employee_id, date)
-            VALUES (16, 7, DATE('now'))
-        """)
+            VALUES (?, ?, DATE('now'))
+        """, (customer_id, employee_id))
 
         #get the automatically generated order ID
         order_id = cursor.lastrowid
 
         #insert 10 of each of the five least expensive products
         line_items = [
-            (order_id, 23, 10),
-            (order_id, 18, 10),
-            (order_id, 43, 10),
-            (order_id, 9, 10),
-            (order_id, 44, 10)
+            (order_id, product_id, 10)
+            for product_id in product_ids
         ]
 
         conn.executemany("""
