@@ -11,7 +11,7 @@ conn.execute("PRAGMA foreign_keys = 1")
 query = """
 SELECT 
     orders.order_id,
-    SUM(products.price * line_items.quantity) AS total_price
+    ROUND(SUM(products.price * line_items.quantity), 2) AS total_price
 FROM orders
 JOIN line_items
     ON orders.order_id = line_items.order_id
@@ -33,7 +33,7 @@ print("\nTask 2: Average order total for each customer")
 query2 = """
 SELECT
     customers.customer_name,
-    AVG(order_totals.total_price) AS average_total_price
+    ROUND(AVG(order_totals.total_price), 2) AS average_total_price
 FROM customers
 LEFT JOIN (
     SELECT
@@ -44,7 +44,7 @@ LEFT JOIN (
         ON orders.order_id = line_items.order_id
     JOIN products
         ON line_items.product_id = products.product_id
-    GROUP BY orders.order_id
+    GROUP BY orders.order_id, orders.customer_id
 ) AS order_totals
     ON customers.customer_id = order_totals.customer_id_b
 GROUP BY customers.customer_id;
@@ -59,23 +59,35 @@ for row in cursor.fetchall():
 
 print("\nTask 3: Creating a new order for Perez and Sons")
 
+order_id = None 
 
 try:
 
     #look up the customer ID for Perez and Sons
-    customer_id = conn.execute("""
+    customer_result = conn.execute("""
         SELECT customer_id
         FROM customers
         WHERE customer_name = 'Perez and Sons'
-    """).fetchone()[0]
+    """).fetchone()
+
+    if customer_result is None:
+        raise ValueError("Customer 'Perez and Sons' was not found.")
+
+    customer_id = customer_result[0]
 
     #look up the employee ID for Miranda Harris
-    employee_id = conn.execute("""
+    employee_result = conn.execute("""
         SELECT employee_id
         FROM employees
         WHERE first_name = 'Miranda'
             AND last_name = 'Harris'
-    """).fetchone()[0]
+    """).fetchone()
+
+    if employee_result is None:
+        raise ValueError("Employee Miranda Harris was not found.")
+    
+    employee_id = employee_result[0]
+    
 
     #look up the five least expensive products
     cheapest_products = conn.execute("""
@@ -84,6 +96,9 @@ try:
         ORDER BY price
         LIMIT 5
     """).fetchall()
+
+    if len(cheapest_products) < 5:
+        raise ValueError("Fewer than five products were found.")
 
     product_ids = [row[0] for row in cheapest_products]
     
@@ -134,21 +149,24 @@ except Exception as e:
     print(f"Transaction failed: {e}")
 
 #display the new order's line items
-query3 = """
-SELECT
-    line_items.line_item_id,
-    line_items.quantity,
-    products.product_name
-FROM line_items
-JOIN products
-    ON line_items.product_id = products.product_id
-WHERE line_items.order_id = ?
-"""
+if order_id is not None:
+    query3 = """
+    SELECT
+        line_items.line_item_id,
+        line_items.quantity,
+        products.product_name
+    FROM line_items
+    JOIN products
+        ON line_items.product_id = products.product_id
+    WHERE line_items.order_id = ?
+    """
 
-cursor = conn.execute(query3, (order_id,))
+    cursor = conn.execute(query3, (order_id,))
 
-for row in cursor.fetchall():
-    print(row)
+    for row in cursor.fetchall():
+        print(row)
+else:
+    print("No order was created. Skipping line item display.")
 
 #task4 aggregation with HAVING (find employees associated with more than five orders)
 
